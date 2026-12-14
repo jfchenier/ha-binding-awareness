@@ -1,0 +1,14 @@
+{
+  "_comment": "Captured 2026-12-14 from HA Matter diagnostics. Switch = Inovelli White (node 0x63) Large Bedroom, fw 1.1.6r3. Bulb = Nanoleaf Essentials GU10 (node 0x5D). HA fabric index is 2 (Google is 1).",
+  "switch_node": 99,
+  "switch": {
+    "0/62/5": 2,
+    "2/30/0": [{"2": 6, "4": 8, "254": 2}, {"2": 6, "4": 6, "254": 2}],
+    "0/63/1": []
+  },
+  "bulb_node": 93,
+  "bulb": {
+    "0/62/5": 2,
+    "0/63/1": [{"1": 6, "2": [1], "3": "Large Bedroom", "254": 2}]
+  }
+}
