@@ -39,6 +39,7 @@ from .features.adaptive_lighting import AdaptiveLightingFeature
 from .models import PressKind
 from .providers import Provider
 from .providers.matter import MatterProvider
+from .providers.zha import ZhaProvider
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -99,9 +100,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: BindingAwarenessConfigEn
 
     if opts.get(CONF_ENABLE_MATTER, True) and MatterProvider.is_available(hass):
         rt.providers.append(MatterProvider(hass, core))
-    if opts.get(CONF_ENABLE_ZHA, True):
-        # Phase 2: ZhaProvider
-        pass
+    if opts.get(CONF_ENABLE_ZHA, True) and ZhaProvider.is_available(hass):
+        rt.providers.append(ZhaProvider(hass, core))
     for provider in rt.providers:
         core.providers[provider.protocol] = provider
 
