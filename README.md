@@ -8,12 +8,19 @@ reverting your brightness.
 Bindings stay where they belong: on the devices. This integration is read-only toward
 them. When you rebind a switch, the map updates on its own; there is nothing to configure.
 
-## What it does (v0.1, Phase 1)
+## What it does (v0.2)
 
 * **Matter provider**: reads the Binding cluster (`0x001E/0x0000`) on every node and
   expands group bindings through each node's GroupTable (`0x003F/0x0001`). Only HA's
   fabric is considered. A switch's own load endpoint is excluded. Data comes from the
   Matter integration's existing client cache and updates live on attribute changes.
+* **ZHA provider**: reads each mains-powered switch's binding table with ZDO
+  `Mgmt_Bind_req` (paged, one device every 2 s) and expands group bindings with ZHA's own
+  group membership. Bindings to the coordinator are how HA hears presses and are not
+  counted as lights. Battery remotes are skipped for now. Tables are re-read on start,
+  when a device rejoins, the first time a switch is held in any 5-minute window (catches
+  rebinds made in the ZHA UI, which fires no event), periodically, and on demand. A failed
+  read keeps the last good table, flagged incomplete.
 * **Adaptive Lighting manual control**: when a bound switch is *held* (dimming) or
   *double/triple-tapped*, the lights it's bound to (that are on) are marked
   `manual_control: true` in the AL instance that manages each of them. Plain taps never
@@ -36,8 +43,8 @@ Settings → Devices & services → Add integration → *Binding Awareness*.
 
 | Phase | Scope |
 |---|---|
-| 1 | Core, Matter provider, AL feature, diagnostics, config flow (this release) |
-| 2 | ZHA provider for mains-powered devices (Inovelli Blue) |
+| 1 | Core, Matter provider, AL feature, diagnostics, config flow |
+| 2 | ZHA provider for mains-powered devices (Inovelli Blue) (this release) |
 | 3 | Switch LED mirroring |
 | 4 | ZHA battery remotes (cached bindings, fallback detection) |
 
