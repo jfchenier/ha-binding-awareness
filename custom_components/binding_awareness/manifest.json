@@ -1,0 +1,14 @@
+{
+  "domain": "binding_awareness",
+  "name": "Binding Awareness",
+  "after_dependencies": ["matter", "zha", "adaptive_lighting"],
+  "codeowners": ["@jfchenier"],
+  "config_flow": true,
+  "documentation": "https://github.com/jfchenier/ha-binding-awareness",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/jfchenier/ha-binding-awareness/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}
