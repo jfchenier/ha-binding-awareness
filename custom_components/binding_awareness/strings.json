@@ -13,7 +13,11 @@
           "refresh_interval_hours": "Periodic full refresh",
           "al_enabled": "Mark bound lights as manually controlled in Adaptive Lighting",
           "al_mark_kinds": "Presses that mark manual control",
+          "al_manual_attributes": "Attributes to mark as manual",
           "al_settle_delay": "Settle delay after a hold ends"
+        },
+        "data_description": {
+          "al_manual_attributes": "Brightness only lets Adaptive Lighting keep adapting color (set take_over_control_mode to pause_changed). All pauses every attribute."
         }
       }
     }
@@ -28,7 +32,11 @@
           "refresh_interval_hours": "Periodic full refresh",
           "al_enabled": "Mark bound lights as manually controlled in Adaptive Lighting",
           "al_mark_kinds": "Presses that mark manual control",
+          "al_manual_attributes": "Attributes to mark as manual",
           "al_settle_delay": "Settle delay after a hold ends"
+        },
+        "data_description": {
+          "al_manual_attributes": "Brightness only lets Adaptive Lighting keep adapting color (set take_over_control_mode to pause_changed). All pauses every attribute."
         }
       }
     }
@@ -40,11 +48,19 @@
         "multi": "Double / triple tap",
         "press": "Single tap (not recommended)"
       }
+    },
+    "manual_attributes": {
+      "options": {
+        "brightness": "Brightness only",
+        "all": "All attributes"
+      }
     }
   },
   "entity": {
     "sensor": {
-      "bound_lights": {"name": "Bound lights"}
+      "bound_lights": {
+        "name": "Bound lights"
+      }
     }
   },
   "services": {
@@ -52,7 +68,10 @@
       "name": "Refresh bindings",
       "description": "Re-read binding and group tables.",
       "fields": {
-        "device_id": {"name": "Device", "description": "Only refresh this switch."}
+        "device_id": {
+          "name": "Device",
+          "description": "Only refresh this switch."
+        }
       }
     },
     "get_bindings": {

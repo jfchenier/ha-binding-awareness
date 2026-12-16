@@ -8,7 +8,7 @@ reverting your brightness.
 Bindings stay where they belong: on the devices. This integration is read-only toward
 them. When you rebind a switch, the map updates on its own; there is nothing to configure.
 
-## What it does (v0.2)
+## What it does (v0.3)
 
 * **Matter provider**: reads the Binding cluster (`0x001E/0x0000`) on every node and
   expands group bindings through each node's GroupTable (`0x003F/0x0001`). Only HA's
@@ -22,9 +22,13 @@ them. When you rebind a switch, the map updates on its own; there is nothing to 
   rebinds made in the ZHA UI, which fires no event), periodically, and on demand. A failed
   read keeps the last good table, flagged incomplete.
 * **Adaptive Lighting manual control**: when a bound switch is *held* (dimming) or
-  *double/triple-tapped*, the lights it's bound to (that are on) are marked
-  `manual_control: true` in the AL instance that manages each of them. Plain taps never
-  mark. A hold with no release within 10 s is marked anyway.
+  *double/triple-tapped*, the lights it's bound to (that are on) are marked as manually
+  controlled in the AL instance that manages each of them. By default only **brightness**
+  is marked (`manual_control: "brightness"`, AL v1.35+), so AL keeps adapting color. Set
+  AL's `take_over_control_mode` to `pause_changed` for that. The option *Attributes to
+  mark as manual* can be set to *All* (`manual_control: true`). If AL rejects the
+  selective value, the integration logs a warning and falls back to `true`. Plain taps
+  never mark. A hold with no release within 10 s is marked anyway.
 * **Diagnostics**: a `Bound lights` diagnostic sensor on each switch device (attributes:
   `lights`, `groups`, `unresolved_targets`, `press_visibility`, `last_refresh`,
   `complete`), plus a full map and raw tables in the config entry diagnostics download.

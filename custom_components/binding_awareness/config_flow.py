@@ -10,12 +10,15 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
+    AL_MANUAL_ATTRIBUTE_OPTIONS,
     CONF_AL_ENABLED,
+    CONF_AL_MANUAL_ATTRIBUTES,
     CONF_AL_MARK_KINDS,
     CONF_AL_SETTLE_DELAY,
     CONF_ENABLE_MATTER,
     CONF_ENABLE_ZHA,
     CONF_REFRESH_INTERVAL,
+    DEFAULT_AL_MANUAL_ATTRIBUTES,
     DEFAULT_AL_MARK_KINDS,
     DEFAULT_AL_SETTLE_DELAY,
     DEFAULT_REFRESH_INTERVAL_HOURS,
@@ -45,6 +48,16 @@ def _schema(opts: dict[str, Any]) -> vol.Schema:
                     options=MARK_KIND_OPTIONS,
                     multiple=True,
                     translation_key="mark_kinds",
+                )
+            ),
+            vol.Required(
+                CONF_AL_MANUAL_ATTRIBUTES,
+                default=opts.get(CONF_AL_MANUAL_ATTRIBUTES, DEFAULT_AL_MANUAL_ATTRIBUTES),
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=AL_MANUAL_ATTRIBUTE_OPTIONS,
+                    mode=selector.SelectSelectorMode.LIST,
+                    translation_key="manual_attributes",
                 )
             ),
             vol.Required(

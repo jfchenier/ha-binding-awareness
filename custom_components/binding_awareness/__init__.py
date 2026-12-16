@@ -23,11 +23,13 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import (
     CONF_AL_ENABLED,
+    CONF_AL_MANUAL_ATTRIBUTES,
     CONF_AL_MARK_KINDS,
     CONF_AL_SETTLE_DELAY,
     CONF_ENABLE_MATTER,
     CONF_ENABLE_ZHA,
     CONF_REFRESH_INTERVAL,
+    DEFAULT_AL_MANUAL_ATTRIBUTES,
     DEFAULT_AL_MARK_KINDS,
     DEFAULT_AL_SETTLE_DELAY,
     DEFAULT_REFRESH_INTERVAL_HOURS,
@@ -110,7 +112,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: BindingAwarenessConfigEn
     if opts.get(CONF_AL_ENABLED, True):
         kinds = {PressKind(k) for k in opts.get(CONF_AL_MARK_KINDS, DEFAULT_AL_MARK_KINDS)}
         rt.al = AdaptiveLightingFeature(
-            hass, core, kinds, float(opts.get(CONF_AL_SETTLE_DELAY, DEFAULT_AL_SETTLE_DELAY))
+            hass,
+            core,
+            kinds,
+            float(opts.get(CONF_AL_SETTLE_DELAY, DEFAULT_AL_SETTLE_DELAY)),
+            opts.get(CONF_AL_MANUAL_ATTRIBUTES, DEFAULT_AL_MANUAL_ATTRIBUTES),
         )
         rt.al.async_start()
 
