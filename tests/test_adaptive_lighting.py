@@ -3,7 +3,9 @@
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
+import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
@@ -52,13 +54,38 @@ class _Provider:
         return {"1": "light.a", "2": "light.b", "3": "light.c"}[target.node]
 
 
-async def _setup(hass: HomeAssistant, kinds=frozenset({PressKind.HOLD_END, PressKind.MULTI})):
+# Mirrors SET_MANUAL_CONTROL_SCHEMA in adaptive-lighting v1.35.1 (const.py).
+AL_SCHEMA = vol.Schema(
+    {
+        vol.Optional("entity_id"): cv.entity_ids,
+        vol.Optional("lights", default=[]): cv.entity_ids,
+        vol.Optional("manual_control", default=True): vol.Any(
+            cv.boolean, vol.In(["brightness", "color"])
+        ),
+    }
+)
+# An older AL that only takes a boolean.
+OLD_AL_SCHEMA = vol.Schema(
+    {
+        vol.Optional("entity_id"): cv.entity_ids,
+        vol.Optional("lights", default=[]): cv.entity_ids,
+        vol.Optional("manual_control", default=True): cv.boolean,
+    }
+)
+
+
+async def _setup(
+    hass: HomeAssistant,
+    kinds=frozenset({PressKind.HOLD_END, PressKind.MULTI}),
+    manual_attributes="brightness",
+    schema=AL_SCHEMA,
+):
     calls: list[ServiceCall] = []
 
     async def _svc(call: ServiceCall) -> None:
         calls.append(call)
 
-    hass.services.async_register("adaptive_lighting", "set_manual_control", _svc)
+    hass.services.async_register("adaptive_lighting", "set_manual_control", _svc, schema)
     core = BindingCore(hass)
     core.providers["matter"] = _Provider()
     core.async_update_snapshot(
@@ -72,7 +99,7 @@ async def _setup(hass: HomeAssistant, kinds=frozenset({PressKind.HOLD_END, Press
     for light in ("light.a", "light.b"):
         hass.states.async_set(light, "on")
     hass.states.async_set("light.c", "off")
-    feature = AdaptiveLightingFeature(hass, core, set(kinds), 1.5)
+    feature = AdaptiveLightingFeature(hass, core, set(kinds), 1.5, manual_attributes)
     idx = build_al_index(
         [
             AlSwitch("switch.al_1", True, ["light.a", "light.c"]),
@@ -102,9 +129,11 @@ async def test_hold_marks_exact_lights_per_switch(hass: HomeAssistant):
     assert calls == []  # waits for settle delay
     advance(hass, 2)
     await hass.async_block_till_done()
-    got = {c.data["entity_id"]: c.data["lights"] for c in calls}
-    assert got == {"switch.al_1": ["light.a"], "switch.al_2": ["light.b"]}  # light.c is off
-    assert all(c.data["manual_control"] is True for c in calls)
+    # Exact payloads: only the brightness attribute; light.c is off.
+    assert sorted((dict(c.data) for c in calls), key=lambda d: d["entity_id"]) == [
+        {"entity_id": ["switch.al_1"], "lights": ["light.a"], "manual_control": "brightness"},
+        {"entity_id": ["switch.al_2"], "lights": ["light.b"], "manual_control": "brightness"},
+    ]
     # Timeout must not fire a second call.
     advance(hass, 15)
     await hass.async_block_till_done()
@@ -152,3 +181,48 @@ async def test_no_al_is_noop(hass: HomeAssistant):
     feature = AdaptiveLightingFeature(hass, core, {PressKind.HOLD_END}, 0)
     assert feature.available is False
     await feature.async_mark(SRC, "test")  # must not raise
+
+
+async def _hold(hass, core):
+    core.async_dispatch_press(press(PressKind.HOLD_START))
+    core.async_dispatch_press(press(PressKind.HOLD_END))
+    advance(hass, 2)
+    await hass.async_block_till_done()
+
+
+async def test_all_mode_sends_true(hass: HomeAssistant):
+    core, feature, calls, p = await _setup(hass, manual_attributes="all")
+    await _hold(hass, core)
+    assert sorted((dict(c.data) for c in calls), key=lambda d: d["entity_id"]) == [
+        {"entity_id": ["switch.al_1"], "lights": ["light.a"], "manual_control": True},
+        {"entity_id": ["switch.al_2"], "lights": ["light.b"], "manual_control": True},
+    ]
+    p.stop()
+
+
+async def test_rejected_value_falls_back_to_true(hass: HomeAssistant, caplog):
+    core, feature, calls, p = await _setup(hass, schema=OLD_AL_SCHEMA)
+    await _hold(hass, core)
+    assert {c.data["manual_control"] for c in calls} == {True}
+    assert sorted(c.data["entity_id"][0] for c in calls) == ["switch.al_1", "switch.al_2"]
+    assert feature.selective_supported is False
+    assert "rejected manual_control='brightness'" in caplog.text
+    reasons = [c["reason"] for c in feature.last_calls]
+    assert "hold_end_fallback" in reasons
+    # Later presses go straight to True without another rejected attempt.
+    calls.clear()
+    feature.last_calls.clear()
+    await _hold(hass, core)
+    assert {c["manual_control"] for c in feature.last_calls} == {True}
+    assert len(calls) == 2
+    p.stop()
+
+
+async def test_color_already_manual_keeps_all(hass: HomeAssistant):
+    core, feature, calls, p = await _setup(hass)
+    # AL replaces flags, so a light whose color is already manual must get True.
+    hass.states.async_set("switch.al_1", "on", {"manual_control_color": ["light.a"]})
+    await _hold(hass, core)
+    got = {c.data["entity_id"][0]: c.data["manual_control"] for c in calls}
+    assert got == {"switch.al_1": True, "switch.al_2": "brightness"}
+    p.stop()

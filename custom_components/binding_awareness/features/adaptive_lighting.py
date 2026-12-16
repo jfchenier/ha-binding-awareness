@@ -12,6 +12,17 @@ AL notes (verified against adaptive-lighting main, switch.py):
   filtering to that switch's own lights.
 So we group lights per AL switch ourselves and always pass ``entity_id`` with
 only that switch's lights.
+
+Selective marking (verified against adaptive-lighting v1.35.1):
+* ``SET_MANUAL_CONTROL_SCHEMA`` accepts ``manual_control`` as a boolean or one
+  of ``"brightness"`` / ``"color"`` (``vol.In``).
+* ``manual_control_event_attribute_to_flags`` maps ``"brightness"`` to
+  ``LightControlAttributes.BRIGHTNESS`` and ``True`` to ``ALL``.
+* ``set_manual_control_attributes`` *replaces* a light's flags, so a light
+  whose color is already manual (listed in the switch's
+  ``manual_control_color`` attribute) is sent ``True`` to keep both.
+* The switch exposes ``manual_control_brightness`` / ``manual_control_color``
+  state attributes listing lights per flag.
 """
 
 from __future__ import annotations
@@ -21,14 +32,19 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+import voluptuous as vol
 from homeassistant.const import ATTR_ENTITY_ID, STATE_ON
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 
 from ..const import (
     AL_DOMAIN,
+    AL_MANUAL_ALL,
+    AL_MANUAL_BRIGHTNESS,
     AL_SERVICE_SET_MANUAL_CONTROL,
+    DEFAULT_AL_MANUAL_ATTRIBUTES,
     HOLD_TIMEOUT,
 )
 from ..core import BindingCore
@@ -121,11 +137,15 @@ class AdaptiveLightingFeature:
         core: BindingCore,
         mark_kinds: set[PressKind],
         settle_delay: float,
+        manual_attributes: str = DEFAULT_AL_MANUAL_ATTRIBUTES,
     ) -> None:
         self.hass = hass
         self.core = core
         self.mark_kinds = mark_kinds
         self.settle_delay = settle_delay
+        self.manual_attributes = manual_attributes
+        # Set to False once AL rejects a selective value; then we always send True.
+        self.selective_supported = True
         self._holds: dict[SourceRef, _HoldState] = {}
         self._pending: dict[SourceRef, CALLBACK_TYPE] = {}
         self._unsub: CALLBACK_TYPE | None = None
@@ -274,26 +294,57 @@ class AdaptiveLightingFeature:
             return
         plan = self._al_index().plan(lights)
         for switch, marks in plan.items():
-            data = {
-                ATTR_ENTITY_ID: switch,
-                "lights": sorted(marks),
-                "manual_control": True,
-            }
-            _LOGGER.debug(
-                "%s (%s): %s.%s %s",
-                source.device_id,
-                reason,
-                AL_DOMAIN,
-                AL_SERVICE_SET_MANUAL_CONTROL,
-                data,
+            for value, group in self._split_by_value(switch, marks):
+                await self._call(source, reason, switch, group, value)
+
+    def _split_by_value(self, switch: str, marks: set[str]) -> list[tuple[bool | str, list[str]]]:
+        """Return [(manual_control value, lights)] for one AL switch."""
+        if self.manual_attributes == AL_MANUAL_ALL or not self.selective_supported:
+            return [(True, sorted(marks))]
+        st = self.hass.states.get(switch)
+        color_manual = set(st.attributes.get("manual_control_color") or ()) if st else set()
+        keep_all = sorted(marks & color_manual)
+        selective = sorted(marks - color_manual)
+        out: list[tuple[bool | str, list[str]]] = []
+        if selective:
+            out.append((AL_MANUAL_BRIGHTNESS, selective))
+        if keep_all:
+            # AL replaces flags; True keeps the color flag the user already had.
+            out.append((True, keep_all))
+        return out
+
+    async def _call(
+        self, source: SourceRef, reason: str, switch: str, lights: list[str], value: bool | str
+    ) -> None:
+        data = {ATTR_ENTITY_ID: switch, "lights": lights, "manual_control": value}
+        _LOGGER.debug(
+            "%s (%s): %s.%s %s",
+            source.device_id,
+            reason,
+            AL_DOMAIN,
+            AL_SERVICE_SET_MANUAL_CONTROL,
+            data,
+        )
+        self.last_calls = [
+            *self.last_calls[-19:],
+            {"source": source.device_id, "reason": reason, **data},
+        ]
+        try:
+            await self.hass.services.async_call(
+                AL_DOMAIN, AL_SERVICE_SET_MANUAL_CONTROL, data, blocking=True
             )
-            self.last_calls = [
-                *self.last_calls[-19:],
-                {"source": source.device_id, "reason": reason, **data},
-            ]
-            try:
-                await self.hass.services.async_call(
-                    AL_DOMAIN, AL_SERVICE_SET_MANUAL_CONTROL, data, blocking=True
-                )
-            except Exception:  # noqa: BLE001 - AL validation errors must not crash us
+        except (vol.Invalid, ServiceValidationError) as err:
+            if value is True:
                 _LOGGER.exception("set_manual_control failed for %s", data)
+                return
+            _LOGGER.warning(
+                "Adaptive Lighting rejected manual_control=%r (%s). It may be older than "
+                "v1.35 or use another attribute name. Falling back to manual_control=true, "
+                "which pauses all attributes",
+                value,
+                err,
+            )
+            self.selective_supported = False
+            await self._call(source, f"{reason}_fallback", switch, lights, True)
+        except Exception:  # noqa: BLE001 - AL errors must not crash us
+            _LOGGER.exception("set_manual_control failed for %s", data)

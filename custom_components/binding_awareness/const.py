@@ -29,10 +29,17 @@ CONF_REFRESH_INTERVAL: Final = "refresh_interval_hours"
 CONF_AL_ENABLED: Final = "al_enabled"
 CONF_AL_MARK_KINDS: Final = "al_mark_kinds"
 CONF_AL_SETTLE_DELAY: Final = "al_settle_delay"
+CONF_AL_MANUAL_ATTRIBUTES: Final = "al_manual_attributes"
 
 DEFAULT_REFRESH_INTERVAL_HOURS: Final = 6
 DEFAULT_AL_MARK_KINDS: Final = ["hold_end", "multi"]
 DEFAULT_AL_SETTLE_DELAY: Final = 1.5
+# "brightness" pauses only brightness in AL (needs take_over_control_mode:
+# pause_changed to keep color adapting); "all" is set_manual_control: true.
+AL_MANUAL_BRIGHTNESS: Final = "brightness"
+AL_MANUAL_ALL: Final = "all"
+AL_MANUAL_ATTRIBUTE_OPTIONS: Final = [AL_MANUAL_BRIGHTNESS, AL_MANUAL_ALL]
+DEFAULT_AL_MANUAL_ATTRIBUTES: Final = AL_MANUAL_BRIGHTNESS
 HOLD_TIMEOUT: Final = timedelta(seconds=10)
 
 # Debounce for rebuilds triggered by attribute / registry events.
