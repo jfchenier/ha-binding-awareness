@@ -31,6 +31,7 @@ from ..const import (
 )
 from ..models import BindingEntry, BindingSnapshot, SourceRef, TargetRef
 from ..presses import EventEntityPresses
+from ..registry import find_device
 from . import Provider
 from .matter_parse import group_members, parse_binding_list, parse_group_table
 
@@ -202,7 +203,6 @@ class MatterProvider(Provider):
             return
         fabric_hex = self._fabric_hex(client)
         nodes = list(client.get_nodes())
-        dev_reg = dr.async_get(self.hass)
 
         paths = {_GROUP_TABLE_PATH}
         for node in nodes:
@@ -234,7 +234,7 @@ class MatterProvider(Provider):
             raw.setdefault(str(node.node_id), {})["bindings"] = {
                 str(k): v for k, v in bindings.items()
             }
-            device = self._device_for_node(dev_reg, fabric_hex, node.node_id)
+            device = self._device_for_node(fabric_hex, node.node_id)
             if device is None:
                 _LOGGER.debug("Matter node %s has bindings but no HA device", node.node_id)
                 continue
@@ -262,13 +262,11 @@ class MatterProvider(Provider):
                 "event_entities" if snap.source.device_id in with_events else "none",
             )
 
-    def _device_for_node(
-        self, dev_reg: dr.DeviceRegistry, fabric_hex: str | None, node_id: int
-    ) -> dr.DeviceEntry | None:
+    def _device_for_node(self, fabric_hex: str | None, node_id: int) -> dr.DeviceEntry | None:
         if fabric_hex is None:
             return None
         ident = f"{_ID_TYPE_DEVICE_ID}_{fabric_hex}-{node_id:016X}-MatterNodeDevice"
-        return dev_reg.async_get_device(identifiers={(MATTER_DOMAIN, ident)})
+        return find_device(self.hass, MATTER_DOMAIN, ident)
 
     def _build_light_index(self, fabric_hex: str | None) -> None:
         index: dict[tuple[int, int], str] = {}

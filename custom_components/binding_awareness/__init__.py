@@ -17,6 +17,7 @@ from homeassistant.core import (
     SupportsResponse,
 )
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
@@ -93,6 +94,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: BindingAwarenessConfigEntry) -> bool:
+    _async_remove_own_devices(hass, entry)
     opts = entry.options
     core = BindingCore(hass)
     rt = RuntimeData(core=core)
@@ -129,6 +131,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: BindingAwarenessConfigEn
     rt.unsubs.append(async_track_time_interval(hass, _periodic, timedelta(hours=hours)))
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+def _async_remove_own_devices(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove devices this entry created by mistake in 0.1/0.2.
+
+    Those versions attached sensors with a DeviceInfo carrying the switch's
+    identifiers, which since HA 2026.x creates a separate device. This
+    integration never owns devices, so any device whose only config entry is
+    this one is such a leftover.
+    """
+    dev_reg = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
+        if set(device.config_entries) == {entry.entry_id}:
+            dev_reg.async_remove_device(device.id)
 
 
 async def _async_reload(hass: HomeAssistant, entry: BindingAwarenessConfigEntry) -> None:

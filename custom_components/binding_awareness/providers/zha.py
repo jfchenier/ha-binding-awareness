@@ -35,6 +35,7 @@ from homeassistant.util import dt as dt_util
 from ..const import CLUSTER_LEVEL_CONTROL, CLUSTER_ON_OFF, REBUILD_DEBOUNCE_SECONDS
 from ..models import BindingSnapshot, PressEvent, PressKind, SourceRef, TargetRef
 from ..presses import EventEntityPresses
+from ..registry import find_device
 from . import Provider
 from .zha_parse import (
     RawZhaBinding,
@@ -257,12 +258,11 @@ class ZhaProvider(Provider):
                 return []
             return [(str(ieee), int(ep)) for ieee, ep in group.members]
 
-        dev_reg = dr.async_get(self.hass)
         snapshots: list[BindingSnapshot] = []
         ieee_by_device: dict[str, str] = {}
         now = dt_util.utcnow()
         for ieee, rows in self._raw.items():
-            device = dev_reg.async_get_device(identifiers={(ZHA_DOMAIN, ieee)})
+            device = find_device(self.hass, ZHA_DOMAIN, ieee)
             if device is None:
                 continue
             ieee_by_device[device.id] = ieee

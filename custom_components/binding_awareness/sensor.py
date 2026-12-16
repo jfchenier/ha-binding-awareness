@@ -8,7 +8,6 @@ from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import BindingAwarenessConfigEntry
@@ -56,10 +55,10 @@ class BoundLightsSensor(SensorEntity):
         self._core = core
         self._source = source
         self._attr_unique_id = f"{source.protocol}_{source.device_id}_bound_lights"
-        device = dr.async_get(hass).async_get(source.device_id)
-        if device is not None:
-            # Attach to the existing switch device.
-            self._attr_device_info = DeviceInfo(identifiers=set(device.identifiers))
+        # Attach to the switch's own device (owned by Matter / ZHA). Setting
+        # device_entry links without creating a device; a DeviceInfo with the
+        # other integration's identifiers would create a duplicate device.
+        self.device_entry = dr.async_get(hass).async_get(source.device_id)
 
     @property
     def available(self) -> bool:

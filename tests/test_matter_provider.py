@@ -43,7 +43,7 @@ def node(node_id, attrs):
 
 
 async def test_provider_end_to_end(hass: HomeAssistant, freezer):
-    matter_entry = MockConfigEntry(domain="test")
+    matter_entry = MockConfigEntry(domain="matter")
     matter_entry.add_to_hass(hass)
     nodes = {
         20: node(

@@ -108,7 +108,7 @@ async def test_provider_end_to_end(hass: HomeAssistant, monkeypatch):
         state=SimpleNamespace(node_info=SimpleNamespace(ieee=COORD)),
     )
 
-    entry = MockConfigEntry(domain="test")
+    entry = MockConfigEntry(domain="zha")
     entry.add_to_hass(hass)
     devreg, entreg = dr.async_get(hass), er.async_get(hass)
     sw_dev = devreg.async_get_or_create(
