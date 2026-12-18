@@ -160,3 +160,48 @@ async def test_color_rejected_falls_back_to_false(hass: HomeAssistant):
     await hass.async_block_till_done()
     assert [c.data["manual_control"] for c in calls] == [False]
     feature.async_stop()
+
+
+async def test_first_sighting_never_releases(hass: HomeAssistant):
+    """After a restart AL re-detects overrides; a light already near the target stays."""
+    feature, calls = await _setup(hass)
+    light(hass, "light.a", 192)
+    al(hass, 75, manual=["light.a"])  # target 191: already "met" on first sight
+    await hass.async_block_till_done()
+    al(hass, 75, manual=["light.a"])  # same target again
+    await hass.async_block_till_done()
+    assert calls == []
+    feature.async_stop()
+
+
+async def test_one_call_per_crossing(hass: HomeAssistant):
+    feature, calls = await _setup(hass)
+    light(hass, "light.a", 102)
+    al(hass, 100, manual=["light.a"])
+    await hass.async_block_till_done()
+    al(hass, 30, manual=["light.a"])
+    await hass.async_block_till_done()
+    # AL hasn't processed the release yet and publishes more updates.
+    al(hass, 30, manual=["light.a", "light.b"])
+    al(hass, 29, manual=["light.a"])
+    await hass.async_block_till_done()
+    assert len(calls) == 1
+    # AL drops it; a new override later is tracked again from scratch.
+    al(hass, 29, manual=[])
+    al(hass, 29, manual=["light.a"])
+    await hass.async_block_till_done()
+    assert len(calls) == 1
+    feature.async_stop()
+
+
+async def test_restart_with_dim_lamp_keeps_override(hass: HomeAssistant):
+    """The branch lamp case: lamp at 63, AL target 192, overrides re-detected."""
+    feature, calls = await _setup(hass)
+    for n in "12345":
+        light(hass, f"light.l{n}", 63)
+    for k in range(1, 6):
+        al(hass, 75, manual=[f"light.l{n}" for n in "12345"[:k]])
+    al(hass, 74, manual=[f"light.l{n}" for n in "12345"])
+    await hass.async_block_till_done()
+    assert calls == []
+    feature.async_stop()

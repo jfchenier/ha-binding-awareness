@@ -17,6 +17,11 @@ AL facts (adaptive-lighting v1.35.1, switch.py):
 
 Only a change of the AL target can release a light. A change of the light
 itself (the user dims again) just records which side of the target it is on.
+A light is never released the first time it is seen overridden (for example
+right after a restart, when AL re-detects overrides): its side is recorded
+first, and only a later target move that meets or crosses it releases it.
+After a release the light is left alone until AL drops it from its manual
+list, so one crossing sends one call.
 """
 
 from __future__ import annotations
@@ -60,8 +65,10 @@ class AlResumeFeature:
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
-        # (AL switch, light) -> side of the target the light was last seen on.
-        self._sides: dict[tuple[str, str], int] = {}
+        # (AL switch, light) -> (side of the target, target) when last recorded.
+        self._sides: dict[tuple[str, str], tuple[int, int]] = {}
+        # (AL switch, light) released and not yet dropped from AL's manual list.
+        self._released: set[tuple[str, str]] = set()
         # light -> AL switches whose manual_control_brightness lists it.
         self._lights: dict[str, set[str]] = {}
         self._unsub: CALLBACK_TYPE | None = None
@@ -80,6 +87,7 @@ class AlResumeFeature:
             self._unsub()
             self._unsub = None
         self._sides.clear()
+        self._released.clear()
         self._lights.clear()
 
     # ------------------------------------------------------------ events
@@ -100,6 +108,7 @@ class AlResumeFeature:
     def _forget_switch(self, switch: str) -> None:
         for key in [k for k in self._sides if k[0] == switch]:
             del self._sides[key]
+        self._released = {k for k in self._released if k[0] != switch}
         for light, switches in list(self._lights.items()):
             switches.discard(switch)
             if not switches:
@@ -123,7 +132,10 @@ class AlResumeFeature:
             return None
         side = _side(target, current)
         if side:
-            self._sides[(switch, light)] = side
+            self._sides[(switch, light)] = (side, target)
+        else:
+            # Sitting on the target after the user's own change: wait for a new side.
+            self._sides.pop((switch, light), None)
         return side
 
     @staticmethod
@@ -145,6 +157,7 @@ class AlResumeFeature:
         # Drop lights AL no longer considers overridden.
         for key in [k for k in self._sides if k[0] == switch and k[1] not in manual]:
             del self._sides[key]
+        self._released = {k for k in self._released if k[0] != switch or k[1] in manual}
         for light, switches in list(self._lights.items()):
             if light not in manual:
                 switches.discard(switch)
@@ -154,23 +167,28 @@ class AlResumeFeature:
         release: list[str] = []
         for light in sorted(manual):
             self._lights.setdefault(light, set()).add(switch)
+            key = (switch, light)
+            if key in self._released:
+                continue
             current = self._brightness(self.hass.states.get(light))
             if target is None or current is None:
                 continue
             side = _side(target, current)
-            before = self._sides.get((switch, light))
-            if before is None:
-                # First sighting: remember where the light sits, unless already met.
+            recorded = self._sides.get(key)
+            if recorded is None:
+                # First sighting: only record. Never release here.
                 if side:
-                    self._sides[(switch, light)] = side
-                    continue
-            elif side == before:
+                    self._sides[key] = (side, target)
                 continue
-            # Target met or crossed over to the other side.
+            before, before_target = recorded
+            if target == before_target or side == before:
+                continue
+            # AL's target moved onto or past the light's level.
             release.append(light)
         if release:
             for light in release:
                 self._sides.pop((switch, light), None)
+                self._released.add((switch, light))
             self.hass.async_create_task(self._async_release(switch, release, color_manual, target))
 
     # ------------------------------------------------------------ action
