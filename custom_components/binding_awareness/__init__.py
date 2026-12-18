@@ -25,12 +25,14 @@ from .const import (
     CONF_AL_ENABLED,
     CONF_AL_MANUAL_ATTRIBUTES,
     CONF_AL_MARK_KINDS,
+    CONF_AL_RESUME_ON_CROSS,
     CONF_AL_SETTLE_DELAY,
     CONF_ENABLE_MATTER,
     CONF_ENABLE_ZHA,
     CONF_REFRESH_INTERVAL,
     DEFAULT_AL_MANUAL_ATTRIBUTES,
     DEFAULT_AL_MARK_KINDS,
+    DEFAULT_AL_RESUME_ON_CROSS,
     DEFAULT_AL_SETTLE_DELAY,
     DEFAULT_REFRESH_INTERVAL_HOURS,
     DOMAIN,
@@ -39,6 +41,7 @@ from .const import (
 )
 from .core import BindingCore
 from .features.adaptive_lighting import AdaptiveLightingFeature
+from .features.al_resume import AlResumeFeature
 from .models import PressKind
 from .providers import Provider
 from .providers.matter import MatterProvider
@@ -55,6 +58,7 @@ class RuntimeData:
     core: BindingCore
     providers: list[Provider] = field(default_factory=list)
     al: AdaptiveLightingFeature | None = None
+    al_resume: AlResumeFeature | None = None
     unsubs: list[CALLBACK_TYPE] = field(default_factory=list)
 
 
@@ -119,6 +123,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: BindingAwarenessConfigEn
             opts.get(CONF_AL_MANUAL_ATTRIBUTES, DEFAULT_AL_MANUAL_ATTRIBUTES),
         )
         rt.al.async_start()
+    if opts.get(CONF_AL_RESUME_ON_CROSS, DEFAULT_AL_RESUME_ON_CROSS):
+        rt.al_resume = AlResumeFeature(hass)
+        rt.al_resume.async_start()
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -163,6 +170,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: BindingAwarenessConfigE
         unsub()
     if rt.al:
         rt.al.async_stop()
+    if rt.al_resume:
+        rt.al_resume.async_stop()
     for provider in rt.providers:
         await provider.async_stop()
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

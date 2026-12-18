@@ -30,5 +30,7 @@ async def async_get_config_entry_diagnostics(
             "manual_attributes": rt.al.manual_attributes if rt.al else None,
             "selective_supported": rt.al.selective_supported if rt.al else None,
             "last_calls": rt.al.last_calls if rt.al else [],
+            "resume_on_cross": rt.al_resume is not None,
+            "last_releases": rt.al_resume.last_releases if rt.al_resume else [],
         },
     }

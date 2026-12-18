@@ -14,10 +14,12 @@
           "al_enabled": "Mark bound lights as manually controlled in Adaptive Lighting",
           "al_mark_kinds": "Presses that mark manual control",
           "al_manual_attributes": "Attributes to mark as manual",
+          "al_resume_on_cross": "Resume adaptive brightness when it reaches the manual level",
           "al_settle_delay": "Settle delay after a hold ends"
         },
         "data_description": {
-          "al_manual_attributes": "Brightness only lets Adaptive Lighting keep adapting color (set take_over_control_mode to pause_changed). All pauses every attribute."
+          "al_manual_attributes": "Brightness only lets Adaptive Lighting keep adapting color (set take_over_control_mode to pause_changed). All pauses every attribute.",
+          "al_resume_on_cross": "For any light whose brightness is overridden in Adaptive Lighting: once the adaptive brightness reaches the level you set (from above or below), Adaptive Lighting takes over again."
         }
       }
     }
@@ -33,10 +35,12 @@
           "al_enabled": "Mark bound lights as manually controlled in Adaptive Lighting",
           "al_mark_kinds": "Presses that mark manual control",
           "al_manual_attributes": "Attributes to mark as manual",
+          "al_resume_on_cross": "Resume adaptive brightness when it reaches the manual level",
           "al_settle_delay": "Settle delay after a hold ends"
         },
         "data_description": {
-          "al_manual_attributes": "Brightness only lets Adaptive Lighting keep adapting color (set take_over_control_mode to pause_changed). All pauses every attribute."
+          "al_manual_attributes": "Brightness only lets Adaptive Lighting keep adapting color (set take_over_control_mode to pause_changed). All pauses every attribute.",
+          "al_resume_on_cross": "For any light whose brightness is overridden in Adaptive Lighting: once the adaptive brightness reaches the level you set (from above or below), Adaptive Lighting takes over again."
         }
       }
     }
