@@ -8,7 +8,7 @@ reverting your brightness.
 Bindings stay where they belong: on the devices. This integration is read-only toward
 them. When you rebind a switch, the map updates on its own; there is nothing to configure.
 
-## What it does (v0.3)
+## What it does (v0.4)
 
 * **Matter provider**: reads the Binding cluster (`0x001E/0x0000`) on every node and
   expands group bindings through each node's GroupTable (`0x003F/0x0001`). Only HA's
@@ -29,6 +29,13 @@ them. When you rebind a switch, the map updates on its own; there is nothing to 
   mark as manual* can be set to *All* (`manual_control: true`). If AL rejects the
   selective value, the integration logs a warning and falls back to `true`. Plain taps
   never mark. A hold with no release within 10 s is marked anyway.
+* **Resume when Adaptive Lighting catches up** (option, on by default): for any light whose
+  brightness is overridden in AL (however it was changed), once AL's target brightness
+  reaches the level you set, from above or below, the override is released and AL takes
+  over again. Example: dimmed in the afternoon and left on; at night, when AL's target
+  drops below that level, the light starts following AL down. Lights whose color is also
+  overridden keep the color override. Only a change of AL's target releases a light;
+  adjusting the light yourself just sets a new level to wait for.
 * **Diagnostics**: a `Bound lights` diagnostic sensor on each switch device (attributes:
   `lights`, `groups`, `unresolved_targets`, `press_visibility`, `last_refresh`,
   `complete`), plus a full map and raw tables in the config entry diagnostics download.
