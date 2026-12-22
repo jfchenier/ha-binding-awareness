@@ -14,12 +14,14 @@ from .const import (
     CONF_AL_ENABLED,
     CONF_AL_MANUAL_ATTRIBUTES,
     CONF_AL_MARK_KINDS,
+    CONF_AL_RESUME_ON_CROSS,
     CONF_AL_SETTLE_DELAY,
     CONF_ENABLE_MATTER,
     CONF_ENABLE_ZHA,
     CONF_REFRESH_INTERVAL,
     DEFAULT_AL_MANUAL_ATTRIBUTES,
     DEFAULT_AL_MARK_KINDS,
+    DEFAULT_AL_RESUME_ON_CROSS,
     DEFAULT_AL_SETTLE_DELAY,
     DEFAULT_REFRESH_INTERVAL_HOURS,
     DOMAIN,
@@ -60,6 +62,10 @@ def _schema(opts: dict[str, Any]) -> vol.Schema:
                     translation_key="manual_attributes",
                 )
             ),
+            vol.Required(
+                CONF_AL_RESUME_ON_CROSS,
+                default=opts.get(CONF_AL_RESUME_ON_CROSS, DEFAULT_AL_RESUME_ON_CROSS),
+            ): bool,
             vol.Required(
                 CONF_AL_SETTLE_DELAY,
                 default=opts.get(CONF_AL_SETTLE_DELAY, DEFAULT_AL_SETTLE_DELAY),

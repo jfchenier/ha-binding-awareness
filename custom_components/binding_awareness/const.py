@@ -30,6 +30,7 @@ CONF_AL_ENABLED: Final = "al_enabled"
 CONF_AL_MARK_KINDS: Final = "al_mark_kinds"
 CONF_AL_SETTLE_DELAY: Final = "al_settle_delay"
 CONF_AL_MANUAL_ATTRIBUTES: Final = "al_manual_attributes"
+CONF_AL_RESUME_ON_CROSS: Final = "al_resume_on_cross"
 
 DEFAULT_REFRESH_INTERVAL_HOURS: Final = 6
 DEFAULT_AL_MARK_KINDS: Final = ["hold_end", "multi"]
@@ -40,6 +41,7 @@ AL_MANUAL_BRIGHTNESS: Final = "brightness"
 AL_MANUAL_ALL: Final = "all"
 AL_MANUAL_ATTRIBUTE_OPTIONS: Final = [AL_MANUAL_BRIGHTNESS, AL_MANUAL_ALL]
 DEFAULT_AL_MANUAL_ATTRIBUTES: Final = AL_MANUAL_BRIGHTNESS
+DEFAULT_AL_RESUME_ON_CROSS: Final = True
 HOLD_TIMEOUT: Final = timedelta(seconds=10)
 
 # Debounce for rebuilds triggered by attribute / registry events.
